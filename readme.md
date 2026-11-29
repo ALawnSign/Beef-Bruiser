@@ -37,9 +37,9 @@ The project uses ordinary GDScript, so the .NET editor is not required. There ar
 2. Open Godot's Project Manager and choose **Import**.
 3. Select the repository's `project.godot` file.
 4. Open the project and allow Godot to finish importing its assets.
-5. Press **F6** with `test_map.tscn` open to run that scene, or **F5** to run the configured main scene.
+5. Press **F5** to open the start menu, then click **Start** to play. For direct gameplay testing, press **F6** with `test_map.tscn` open.
 
-The configured main-scene UID resolves to **`test_map.tscn`**. `Map.tscn` is the reusable map scene and does not itself contain the playable scene's player and spawner.
+The configured main scene is **`main_menu.tscn`**. Its Start button loads **`test_map.tscn`**. `Map.tscn` is the reusable map scene and does not itself contain the playable scene's player and spawner.
 
 ### Run from a terminal
 
@@ -67,9 +67,9 @@ Replace `godot` with your actual executable name or absolute executable path if 
 5. **Explore the maze.** Navigate rooms and connecting passages while avoiding traps.
 6. **Choose the matching exit.** Of three marked exits, the one whose banner matches the arena clue is the real exit.
 
-Entering the real exit displays **“Congratulations You Have Survived”**. A fake exit displays **“You have been Cowed!!”**. A trap displays **“You have stepped in cow min”**, preserving the current in-game text. Each of these outcomes pauses the scene.
+Entering the real exit displays **“Congratulations You Have Survived”**. A fake exit displays **“You have been Cowed!!”**. A trap displays **“You have stepped in cow min”**, preserving the current in-game text. Each of these outcomes pauses gameplay and offers **Restart** (a fresh game) and **Exit** (quits the application).
 
-Losing all health instead marks the player dead, stops player movement and weapon input, and turns the sprite sideways and gray. Player death currently has no dedicated result screen or automatic restart.
+Losing all health instead marks the player dead, stops player movement and weapon input, and turns the sprite sideways and gray. Player death displays a **You Died** overlay with **Restart** and **Exit** buttons. Restart clears the paused state and loads a fresh game, including health, ammunition, enemies, timers, and maze generation.
 
 ## Controls
 
@@ -90,7 +90,7 @@ Losing all health instead marks the player dead, stops player movement and weapo
 
 Actions for weapon slots **3** and **4** exist in the Input Map, but there are only two active weapons in the current player scene. The flail is registered as a passive weapon and does not occupy an active slot.
 
-After a trap or exit pauses the scene, stop and rerun it from the editor. The current pause flow does not provide an in-game restart menu, and the player's debug restart handler is not configured to process while paused.
+After death, a trap, or an exit, use **Restart** to play again or **Exit** to quit. Menu buttons continue processing while gameplay is paused and support mouse clicks and keyboard focus navigation.
 
 ## Combat and weapons
 
@@ -196,6 +196,8 @@ The default logical viewport is **1920 × 1080**, with `canvas_items` stretching
 ```text
 Beef-Bruiser/
 ├── project.godot          # Engine settings, main scene, input actions, layers
+├── main_menu.tscn         # Startup menu with a Start button
+├── menu.gd                # Shared start/restart/exit UI and scene transitions
 ├── test_map.tscn          # Playable main scene: map, player, enemy spawner
 ├── Map.tscn               # Reusable map root with map.gd attached
 ├── map.gd                 # Generation, rendering, walls, triggers, outcomes
@@ -346,6 +348,7 @@ Debug-only keys depend on `OS.is_debug_build()` and should not be assumed to exi
 
 Use this checklist after changing gameplay. It describes checks to perform, not a claim that this revision has passed runtime testing.
 
+- Run the project with F5; verify only the start menu appears and Start loads gameplay.
 - Start `test_map.tscn`; confirm the player appears inside the arena and the sword starts equipped.
 - Move in all directions; verify acceleration, stopping, sprite facing, and wall collision.
 - Dash while moving and while stationary; verify direction, cooldown, enemy pass-through, and damage immunity.
@@ -359,7 +362,7 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 - Survive for 20 seconds; verify the door opens, a clue banner appears, and new spawning stops.
 - Confirm existing enemies remain after the door opens.
 - Across separate runs, enter the matching exit, a mismatched exit, and a trap; verify their respective messages and paused state.
-- Verify health reaching zero stops player control and changes the sprite without expecting an outcome menu.
+- Verify health reaching zero stops player control and changes the sprite and shows the You Died menu. Verify Restart restores gameplay and Exit quits.
 - Restart repeatedly to check randomized passages, exit assignments, and decoration placement.
 
 ## Troubleshooting
@@ -367,7 +370,7 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 | Symptom | What to check |
 | --- | --- |
 | Project fails to import or parse | Confirm editor compatibility with the declared Godot 4.7 project format and inspect the first error in Godot's Debugger. |
-| Main scene cannot be resolved | Allow asset import to finish, then open `test_map.tscn` directly and set it as the main scene if necessary. |
+| Main scene cannot be resolved | Allow asset import to finish, then open `main_menu.tscn` directly and set it as the main scene if necessary. |
 | Only the map appears | Run `test_map.tscn`; `Map.tscn` alone has no player or spawner instances. |
 | Missing textures or resource errors | Confirm `art/Beef-Hero.png` and every referenced PNG under `art/Map/` are present with matching filename case. |
 | Renderer fails on startup | Review the Forward Plus renderer and the Windows D3D12 driver setting against the local editor/hardware setup. A renderer change needs local verification. |
@@ -375,7 +378,7 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 | Flail does not appear in weapon cycling | It is intentionally configured as a passive ability; press **F**. |
 | Enemy spawn rate seems different from the script | The main scene overrides `spawn_interval` to 2 seconds. |
 | Moving spawn markers has no effect | Edit `spawn_cells`; the markers are not read by the current spawner. |
-| Game stops after entering a trap or exit | This is the current outcome behavior: the scene tree is paused. Stop and rerun the scene. |
+| Game stops after entering a trap or exit | This is the current outcome behavior: the scene tree is paused. Use Restart for a fresh game or Exit to quit. |
 | Health or ammo is hard to track | There is no HUD yet. Inspect the Output panel, exported state, or connect the existing signals to UI. |
 | Enemies get stuck against maze walls | Their AI pursues directly and has no pathfinding. |
 | Chests do nothing | They currently provide visuals and grid markings only. |
@@ -383,9 +386,9 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 
 ## Current limitations
 
-- No title screen, pause menu, health/ammo HUD, score system, save system, or release restart flow is implemented in the inspected scenes.
-- Player death is separate from the map's `game_over` flag and paused outcome flow. The map does not connect the player's `died` signal to an end screen.
-- The spawner checks player instance validity, not `is_dead`, so player death alone does not stop spawning before the arena door opens.
+- No manual pause menu, health/ammo HUD, score system, or save system is implemented. Startup and outcome menus are available.
+- The map connects the player's `died` signal to the shared paused outcome menu. Menus run with `PROCESS_MODE_ALWAYS` so Restart and Exit work while gameplay is frozen.
+- Player death pauses gameplay, including spawning, enemy movement, and projectiles, until Restart or Exit is selected.
 - Chests do not grant items, healing, or weapon unlocks. Unlock APIs exist, but no pickup progression is connected to them.
 - Random chest/trap placements may overlap; the latest placement changes the underlying grid while both drawing lists retain their entries. This can make displayed decorations differ from the final interaction cells.
 - Exit/trap recognition depends on the player node being named `Player`.

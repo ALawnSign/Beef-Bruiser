@@ -1,5 +1,7 @@
 extends Node2D
 
+const MENU_SCRIPT = preload("res://menu.gd")
+
 # --- Scale ---
 # Multiplies the size of the whole map (text, walls and spawn point together).
 # Change this in the Inspector to make the map bigger/smaller.
@@ -64,6 +66,9 @@ func _ready() -> void:
 	position_enemy()
 	door_timer()
 	make_exit()
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player != null:
+		player.died.connect(_on_player_died)
 
 
 # Builds the arena: walls around the edge, open inside, door on the right
@@ -344,26 +349,25 @@ func place_random(value, amount):
 			trap_spots.append([col, row])
 
 
-#Shows big text in the middle of the screen and freezes the game
-func show_message(text):
-	#keeps the text on the screen
-	var layer = CanvasLayer.new()
+# Share the restart/exit menu across death, traps, and maze outcomes.
+func show_message(text: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 
-	#the text
-	var label = Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 64)
-
-	#stretch the label across the screen and center the text in it
-	var screen_size = get_viewport_rect().size
-	label.position = Vector2(0, screen_size.y / 2 - 40)
-	label.size.x = screen_size.x
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(label)
-
-	#freeze the game
+	var menu = MENU_SCRIPT.new()
+	menu.start_menu = false
+	menu.heading = text
+	layer.add_child(menu)
 	get_tree().paused = true
+
+
+func _on_player_died() -> void:
+	if game_over:
+		return
+	game_over = true
+	show_message("You Died")
 
 
 func real_exit(body):
