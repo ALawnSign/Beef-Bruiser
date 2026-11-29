@@ -4,7 +4,11 @@
 
 [ext_resource type="Script" path="res://shooter_cow.gd" id="2_shooter"]
 
+[ext_resource type="Texture2D" path="res://art/Enemies/beef-shooter.png" id="3_cow_art"]
+
 [node name="shooter_cow" unique_id=1362063247 instance=ExtResource("1_4supp")]
-modulate = Color(0.015686275, 0.019607844, 1, 1)
 script = ExtResource("2_shooter")
 hitpoints = 1
+
+[node name="Sprite2D" parent="." index="0"]
+texture = ExtResource("3_cow_art")

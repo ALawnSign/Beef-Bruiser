@@ -147,10 +147,10 @@ All current variants inherit `enemy.tscn` and share contact-damage and health lo
 
 | Variant | Appearance | Speed | Hit points | Contact damage | Spawn probability |
 | --- | --- | --- | --- | --- | --- |
-| Normal cow | Default icon | 80 | 2 | 1 | 50% |
-| Minotaur | Red tint | 120 | 2 | 2 | 20% |
-| Mound cow | Green tint | 80 | 8 | 1 | 10% |
-| Shooter cow | Blue tint | 80 | 1 | 1 | 20% |
+| Normal cow | Cow sprite | 80 | 2 | 1 | 50% |
+| Minotaur | Minotaur sprite | 120 | 2 | 2 | 20% |
+| Mound cow | Mound sprite | 80 | 8 | 1 | 10% |
+| Shooter cow | Cannon cow sprite | 80 | 1 | 1 | 20% |
 
 The shooter cow approaches distant players, retreats within 100 units, and holds position at firing distance. With a clear line of sight and a target within 260 units, it fires a blue projectile every 1.8 seconds after an initial one-second delay. Shots deal one damage, travel at 180 units per second, and expire after 340 units. Walls block shots; enemy bodies do not. Player invulnerability and dash immunity apply. These settings are exported in `shooter_cow.gd`.
 
@@ -206,7 +206,7 @@ Beef-Bruiser/
 ├── enemy_spawner.gd       # Spawn timer, variant selection, spawn coordinates
 ├── minotaur.tscn          # Faster, higher-contact-damage enemy variant
 ├── mound_cow.tscn         # Higher-health enemy variant
-├── shooter_cow.tscn       # Blue ranged enemy variant
+├── shooter_cow.tscn       # Cannon-equipped ranged enemy variant
 ├── shooter_cow.gd         # Distance management, line of sight, firing
 ├── cow_projectile.gd      # Enemy projectile sweep, wall collision, player damage
 ├── weapons/
@@ -223,8 +223,9 @@ Beef-Bruiser/
 │   └── flail.tscn
 ├── art/
 │   ├── Beef-Hero.png     # Player sprite
+│   ├── Enemies/          # Cow, minotaur, mound, and shooter PNGs
 │   └── Map/              # Wall, floor, trap, chest, and colored banner PNGs
-├── icon.svg              # Project icon and placeholder enemy texture
+├── icon.svg              # Project icon
 └── readme.md
 ```
 
@@ -247,8 +248,8 @@ Map                         test_map.tscn, inherited from Map.tscn
 │   └── Hurtbox
 │       └── CollisionShape2D
 └── EnemySpawner
-    ├── Spawn1
-    └── Spawn2
+	├── Spawn1
+	└── Spawn2
 ```
 
 The map adds tile sprites, wall bodies, triggers, messages, and spawned enemies at runtime. Shotgun pellets are added to the current scene.
@@ -397,6 +398,6 @@ These are observations about the current implementation, not promised future fea
 
 ## Credits and licensing
 
-The repository contains a custom player image, map textures, and a Godot icon used as a placeholder enemy texture. The inspected files do not include an author/contributor list, asset-source credits, or a project license.
+The repository contains a custom player image, map textures, four supplied cow enemy sprites, and the Godot project icon. The inspected files do not include an author/contributor list, asset-source credits, or a project license.
 
 Add contributor names, original asset sources, attribution requirements, and the intended license before distributing the project. Do not assume that the absence of a license grants permission to reuse or redistribute its code or assets.

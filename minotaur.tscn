@@ -2,7 +2,11 @@
 
 [ext_resource type="PackedScene" uid="uid://cd3hwri8ldoes" path="res://enemy.tscn" id="1_bbj1y"]
 
+[ext_resource type="Texture2D" path="res://art/Enemies/beef-minotaur.png" id="3_cow_art"]
+
 [node name="minotaur" unique_id=1362063247 instance=ExtResource("1_bbj1y")]
-modulate = Color(0.99215686, 0.019607844, 0.011764706, 1)
 speed = 120.0
 contact_damage = 2
+
+[node name="Sprite2D" parent="." index="0"]
+texture = ExtResource("3_cow_art")
