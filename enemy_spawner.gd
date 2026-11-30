@@ -1,7 +1,9 @@
 extends Node2D
 
 @export var spawn_interval: float = 0.25
-@export var enemy_scale: float = 0.3
+@export var enemy_scale: float = 0.15
+@export var level_spawn_multiplier: float = 0.85
+@export var minimum_spawn_interval: float = 0.25
 
 const NORMAL_COW: PackedScene = preload("res://enemy.tscn")
 const MINOTAUR: PackedScene = preload("res://minotaur.tscn")
@@ -27,15 +29,18 @@ func _ready() -> void:
 	add_child(spawn_timer)
 	spawn_timer.start()
 
-func _process(_delta: float) -> void:
-	if get_parent().door_open:
-		spawn_timer.stop()
+func increase_spawn_rate() -> void:
+	spawn_interval = maxf(spawn_interval * level_spawn_multiplier, minimum_spawn_interval)
+	spawn_timer.wait_time = spawn_interval
+	if not spawn_timer.is_stopped() and spawn_timer.time_left > spawn_interval:
+		spawn_timer.start()
+
 
 func spawn_enemy() -> void:
 	var map = get_parent()
 	var player := get_tree().get_first_node_in_group("player")
 	
-	if map.door_open or not is_instance_valid(player):
+	if not is_instance_valid(player) or player.is_dead or map.game_over:
 		spawn_timer.stop()
 		return
 	
@@ -59,7 +64,12 @@ func spawn_enemy() -> void:
 	var enemy := selected_scene.instantiate() as CharacterBody2D
 	
 	enemy.position = spawn_position
-	enemy.scale = Vector2.ONE * enemy_scale
+	var size_multiplier := 1.0
+	if selected_scene == MOUND_COW:
+		size_multiplier = 1.25
+	elif selected_scene == NORMAL_COW:
+		size_multiplier = 0.75
+	enemy.scale = Vector2.ONE * enemy_scale * size_multiplier
 	map.add_child(enemy)
 
 	spawned_count += 1

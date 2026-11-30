@@ -4,6 +4,7 @@
 
 [node name="Flail" type="Node2D" unique_id=1887973674]
 script = ExtResource("1_qohya")
+orbit_radius = 100.0
 weapon_name = "Flail"
 damage = 3
 cooldown = 15.0

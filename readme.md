@@ -9,6 +9,7 @@ This README describes the source currently in this repository. Some features, in
 - [Quick start](#quick-start)
 - [How to play](#how-to-play)
 - [Controls](#controls)
+- [HUD and level progression](#hud-and-level-progression)
 - [Combat and weapons](#combat-and-weapons)
 - [Enemies](#enemies)
 - [Arena and maze](#arena-and-maze)
@@ -61,8 +62,8 @@ Replace `godot` with your actual executable name or absolute executable path if 
 ## How to play
 
 1. **Survive the arena.** You begin with five health points, a sword, a shotgun, a flail ability, and dash enabled.
-2. **Fight or evade enemies.** The main scene spawns an enemy every two seconds at one of three arena grid locations.
-3. **Wait for the door.** After 20 seconds, the arena's right-hand door opens automatically. Enemy spawning stops; enemies already present remain.
+2. **Fight or evade enemies.** The playable scene initially spawns an enemy every two seconds at one of three arena grid locations.
+3. **Wait for the door.** After 10 minutes, the arena's right-hand door opens automatically. Enemies continue spawning in the arena after the door opens. Each level-up increases their spawn frequency.
 4. **Read the clue.** A colored banner appears beside the opened arena door. Remember its color.
 5. **Explore the maze.** Navigate rooms and connecting passages while avoiding traps.
 6. **Choose the matching exit.** Of three marked exits, the one whose banner matches the arena clue is the real exit.
@@ -91,6 +92,23 @@ Losing all health instead marks the player dead, stops player movement and weapo
 Actions for weapon slots **3** and **4** exist in the Input Map, but there are only two active weapons in the current player scene. The flail is registered as a passive weapon and does not occupy an active slot.
 
 After death, a trap, or an exit, use **Restart** to play again or **Exit** to quit. Menu buttons continue processing while gameplay is paused and support mouse clicks and keyboard focus navigation.
+
+## HUD and level progression
+
+The top HUD shows **current / maximum health**, **equipped weapon**, **shotgun shells / capacity** (including reload status), and **current level with seconds until the next level**. Shotgun ammunition remains visible while using the sword. State changes update the HUD through the existing health, weapon, ammo, and reload signals.
+
+Each fresh run starts at **level 1**. After every **15 seconds of active gameplay**, the level increases and gameplay pauses for an upgrade. Three distinct categories are randomly selected from Sword, Shotgun, Flail, and Health; each weapon category offers one randomly selected buff. Choose one button to apply its upgrade and resume. Mouse clicks and keyboard focus navigation work while paused. Time spent choosing does not advance the arena door timer, reloads, spawning, or the next level.
+
+| Upgrade | Effect per selection |
+| --- | --- |
+| Sword / Shotgun / Flail damage | +1 damage; shotgun damage applies per pellet. |
+| Sword / Shotgun / Flail cooldown | Multiply cooldown by 0.8, with a 0.1-second floor; also shorten any longer remaining cooldown. |
+| Shotgun ammo | +2 shell capacity and immediately add 2 shells, respecting the new maximum. |
+| Health | +2 maximum health and heal 2 health. |
+
+Upgrades stack for the current run. After each selection, the enemy spawn interval is multiplied by **0.85**, down to **0.25 seconds**. The initial interval is 2 seconds, so the first increase changes it to 1.7 seconds. Enemies continue to spawn at the existing arena locations after the door opens; no additional maze spawn points are introduced. Death or a maze outcome stops progression. Restart clears levels, buffs, elapsed time, and spawn difficulty.
+
+Tune `level_interval` in `game_ui.gd`, and `level_spawn_multiplier` / `minimum_spawn_interval` in `enemy_spawner.gd`. `GameUI` runs while paused to accept upgrade input, but explicitly stops its progression clock whenever the tree is paused or the run has ended.
 
 ## Combat and weapons
 
@@ -185,7 +203,7 @@ The default logical viewport is **1920 × 1080**, with `canvas_items` stretching
 | --- | --- | --- |
 | `0` | Floor / open passage | Traversable. |
 | `1` | Wall | Solid collision. |
-| `2` | Arena door | Solid until the 20-second timer expires. |
+| `2` | Arena door | Solid until the 10-minute timer expires. |
 | `3` | Real exit | Shows the victory message and pauses. |
 | `4` | Fake exit | Shows the failure message and pauses. |
 | `5` | Chest | Drawn, but no collection or reward behavior is implemented. |
@@ -197,6 +215,8 @@ The default logical viewport is **1920 × 1080**, with `canvas_items` stretching
 Beef-Bruiser/
 ├── project.godot          # Engine settings, main scene, input actions, layers
 ├── main_menu.tscn         # Startup menu with a Start button
+├── game_ui.gd             # Signal-driven HUD, level clock, upgrade choices
+├── tests/progression_test.gd # Headless progression integration checks
 ├── menu.gd                # Shared start/restart/exit UI and scene transitions
 ├── test_map.tscn          # Playable main scene: map, player, enemy spawner
 ├── Map.tscn               # Reusable map root with map.gd attached
@@ -265,7 +285,7 @@ The map adds tile sprites, wall bodies, triggers, messages, and spawned enemies 
 - **Weapon holder:** Discovers `Weapon` children, assigns their player reference, separates active weapons from passives, and connects kill signals. Emits `weapon_changed(weapon)` and supports `unlock_weapon(name, equip_now)`.
 - **`Ammo`:** Tracks shell count and per-shell reload timing. Emits `ammo_changed(current, maximum)`, `reload_started`, and `reload_finished`.
 - **Enemy:** Exposes `take_damage(amount)` and queues itself for deletion at zero hit points. The base weapon uses queued deletion to recognize kills.
-- **Spawner:** Assumes its parent exposes `door_open`, `map_x`, `map_y`, `CELL_W`, `CELL_H`, and `tile_scale`. It stops its timer once the door opens or no player instance exists.
+- **Spawner:** Assumes its parent exposes `game_over`, `map_x`, `map_y`, `CELL_W`, `CELL_H`, and `tile_scale`. It keeps spawning after the door opens, scales its interval on upgrade selection, and stops if the player is missing, dead, or the run is over.
 - **Map:** Owns arena/maze data and outcome triggers. Exit and trap callbacks currently identify the player by the exact node name `Player`.
 
 ### Collision layers and groups
@@ -290,10 +310,11 @@ Prefer changing exported properties in the Godot Inspector. Remember that scene 
 | Keyboard/mouse bindings | Project Settings → Input Map | Actions listed in [Controls](#controls). |
 | Player movement, health, dash | `player.gd` exports / Player Inspector | Defaults documented above. |
 | Walk animation | Player instance in `test_map.tscn` | Bob speed 10 and tilt 2 degrees override script defaults. |
-| Arena duration | `map.gd`, `door_timer()` | Hard-coded 20 seconds. |
+| Arena duration | `map.gd`, `door_timer()` | Hard-coded 10 minutes. |
 | Map scale and player spawn | Map Inspector / `map.gd` | Scale 0.75; spawn cell `(10, 27)`. |
 | Spawn rate | EnemySpawner in `test_map.tscn` | 2 seconds; overrides the script's 0.25-second default. |
-| Enemy scale | `enemy_spawner.gd` export | 0.3 uniform scale. |
+| Enemy body scale | `enemy_spawner.gd` export | 0.15 base scale; regular cows use a 0.75 multiplier and mound cows use 1.25. Affects sprites, body collision, and contact areas together. |
+| Cow visual size | `Sprite2D` in enemy scenes | Sprite scales: cow 9, minotaur/mound 6, shooter 11. Visible heights are about 33 units for the regular cow, 55 for the mound, and 43–45 for the other variants versus the player's 58. Feet align with the body origin. Body and contact-damage collision radii scale by the same enlargement factor: 4.5× for the normal cow, 3× for minotaur/mound, and 5.5× for the shooter. With the default base scale and variant multipliers, body radii are 10.125, 9, 11.25, and 16.5 units for regular, minotaur, mound, and shooter respectively; contact radii are 1.5× larger. Larger bodies may not fit narrow maze passages. |
 | Enemy spawn locations | `enemy_spawner.gd`, `spawn_cells` | Three arena cells, independent of marker positions. |
 | Enemy probabilities | `enemy_spawner.gd`, `spawn_enemy()` | 10% mound, 20% minotaur, 20% shooter, 50% normal. |
 | Enemy stats | Base and inherited enemy scenes | Variant values documented above. |
@@ -315,7 +336,14 @@ Prefer changing exported properties in the Godot Inspector. Remember that scene 
 4. Run the main scene and inspect Godot's Output and Debugger panels.
 5. Review the Git diff before committing, including scene changes and generated metadata.
 
-There is no automated test suite or CI configuration in the inspected repository.
+A headless integration test covers HUD signals, level timing, choices, upgrade effects, spawn scaling, and restart resets. After importing the project, run:
+
+```sh
+godot --headless --path . --editor --import --quit
+godot --headless --path . --script res://tests/progression_test.gd
+```
+
+A successful run prints `PASS` and exits. No CI configuration is included.
 
 ### Adding a weapon
 
@@ -359,7 +387,7 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 - Activate the flail with **F**; verify two turns and the 15-second cooldown.
 - Verify shooters approach at long range, retreat at close range, and fire only with clear line of sight. Check that walls block projectiles, enemy bodies do not, and dashing or damage invulnerability prevents projectile damage. Confirm firing stops when the player dies.
 - Observe enemy variants over multiple runs; check pursuit, contact damage, knockback, and invulnerability flashes.
-- Survive for 20 seconds; verify the door opens, a clue banner appears, and new spawning stops.
+- Survive for 10 minutes; verify the door opens, a clue banner appears, and arena spawning continues at the current level rate.
 - Confirm existing enemies remain after the door opens.
 - Across separate runs, enter the matching exit, a mismatched exit, and a trap; verify their respective messages and paused state.
 - Verify health reaching zero stops player control and changes the sprite and shows the You Died menu. Verify Restart restores gameplay and Exit quits.
@@ -379,14 +407,14 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 | Enemy spawn rate seems different from the script | The main scene overrides `spawn_interval` to 2 seconds. |
 | Moving spawn markers has no effect | Edit `spawn_cells`; the markers are not read by the current spawner. |
 | Game stops after entering a trap or exit | This is the current outcome behavior: the scene tree is paused. Use Restart for a fresh game or Exit to quit. |
-| Health or ammo is hard to track | There is no HUD yet. Inspect the Output panel, exported state, or connect the existing signals to UI. |
+| HUD is missing | Run `test_map.tscn` or start through the main menu; the playable scene contains the `GameUI` CanvasLayer. |
 | Enemies get stuck against maze walls | Their AI pursues directly and has no pathfinding. |
 | Chests do nothing | They currently provide visuals and grid markings only. |
 | Terminal says `godot` is not found | Use the installed executable's absolute path or configure your shell's `PATH`. |
 
 ## Current limitations
 
-- No manual pause menu, health/ammo HUD, score system, or save system is implemented. Startup and outcome menus are available.
+- No manual pause menu, score system, or save system is implemented. A HUD, timed upgrades, startup menu, and outcome menus are available.
 - The map connects the player's `died` signal to the shared paused outcome menu. Menus run with `PROCESS_MODE_ALWAYS` so Restart and Exit work while gameplay is frozen.
 - Player death pauses gameplay, including spawning, enemy movement, and projectiles, until Restart or Exit is selected.
 - Chests do not grant items, healing, or weapon unlocks. Unlock APIs exist, but no pickup progression is connected to them.
@@ -395,7 +423,7 @@ Use this checklist after changing gameplay. It describes checks to perform, not 
 - Map generation creates many individual sprite, physics-body, and trigger nodes. Large-map performance and the door-opening rebuild should be measured before expanding the map.
 - The map is centered at startup; no resize-driven recentering or camera-follow system is implemented.
 - No deterministic random-seed control is exposed for reproducing a particular maze.
-- Automated tests, export presets, and CI are not provided.
+- Export presets and CI are not provided. A headless progression integration test is included.
 
 These are observations about the current implementation, not promised future features.
 

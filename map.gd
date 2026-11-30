@@ -219,7 +219,7 @@ func walls():
 
 
 func door_timer():
-	await get_tree().create_timer(20).timeout
+	await get_tree().create_timer(600, false).timeout
 
 	door_open = true
 
