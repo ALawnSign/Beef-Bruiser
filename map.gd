@@ -2,9 +2,7 @@ extends Node2D
 
 const MENU_SCRIPT = preload("res://menu.gd")
 
-# --- Scale ---
 # Multiplies the size of the whole map (text, walls and spawn point together).
-# Change this in the Inspector to make the map bigger/smaller.
 @export var tile_scale: float = 0.75
 @export var enemy_spawn_cell: Vector2i = Vector2i(30, 27)
 
@@ -27,9 +25,6 @@ var maze_cols = 217
 var exit_list = []
 var exit_numbers = [1 ,2, 3]
 var clue_number = 0
-
-#color for each number: 1 = red, 2 = blue, 3 = green
-var number_colors = [Color.RED, Color.BLUE, Color.GREEN]
 
 #Game over message
 var game_over =  false
@@ -56,6 +51,7 @@ var trap_plates = []
 # ============================================================
 # MAP 
 # ============================================================
+#run all fucnctions
 func _ready() -> void:
 	create_arena()
 	create_maze()
@@ -70,39 +66,50 @@ func _ready() -> void:
 	if player != null:
 		player.died.connect(_on_player_died)
 
-
-# Builds the arena: walls around the edge, open inside, door on the right
+#makes the arena 
 func create_arena():
 	for row in range(arena_rows):
 		var new_row = []
+		
 		for col in range(arena_cols):
+			#if top or bot row then it is a wall
 			if row == 0 or row == arena_rows - 1:
 				new_row.append(1)
+				
+			#if left side, make a wall 
 			elif col == 0:
 				new_row.append(1)
+			
+			#if right side, make a wall
 			elif col == arena_cols - 1:
+				#door
 				if row >= 25 and row <= 29:
 					new_row.append(2)
+				#rest of the right side is the wall
 				else:
 					new_row.append(1)
 			else:
+				
+				#everything inside is floor 
 				new_row.append(0)
+				
 		arena.append(new_row)
 
-
-#Builds the maze
+#makes the maze 
 func create_maze():
 	#fill the whole maze with walls
 	for row in range(maze_rows):
 		var new_row = []
+		
 		for col in range(maze_cols):
 			new_row.append(1)
+			
 		maze.append(new_row)
 
 	#entrance that lines up with the arena door
 	open_door(0, 25, 10, 5)
 
-	#make the rooms (8 across, 6 down)
+	#make even rooms inside the maze (8 across, 6 down)
 	for room_row in range(6):
 		for room_col in range(8):
 			open_door(1 + room_col * 27, 1 + room_row * 9, 26, 8)
@@ -116,16 +123,20 @@ func create_maze():
 		[216, 47, 1, 5],
 		[113, 54, 15, 1]
 	]
+	
 	#pick one exit to be the real one
 	var real_exit_idx = randi() % exits.size()
 
 	#mark each exit, 3 = real, 4 = fake
 	for i in range(exits.size()):
 		var value = 4
+		
 		if i == real_exit_idx:
 			value = 3
 
 		var e = exits[i]
+		
+		#cut the exit into the wall
 		for row in range(e[1], e[1] + e[3]):
 			for col in range(e[0], e[0] + e[2]):
 				maze[row][col] = value
@@ -141,111 +152,108 @@ func create_maze():
 	place_random(5, 6)
 	place_random(6, 20)
 
-
-#Turns sides of the room into open paths/open doors
+#turns sides of ech box into open paths/open doors
 func open_door(col: int, row: int, width: int, height: int):
-	#Go down from starting row to end row plus thus the size of the door/path
+	#go down the rows of the box 
 	for current_row in range(row, row + height):
 		
-		#Go across from starting col to end col plus thus the size of the door/path
+		#go across the col of the box
 		for current_col in range(col, col + width):
 			
-			#replace wtih 0 which is a path
+			#make it a path
 			maze[current_row][current_col] = 0
 
-
-#Goes through every room and makes a path to the right or down
+#goes through every room and makes a path to the right or down
 func make_paths():
-	#Go through all rooms in the map 
+	#go through all rooms in the map 
 	for room_row in range(6):
 		for room_col in range(8):
-			#Find where this room starts on the map 
+			#find where this room starts on the map 
 			var col = 1 + room_col * 27
 			var row = 1 + room_row * 9
 			
-			#bottom-right room: nowhere to go, do nothing
+			#bottom right room, nowhere to go, do nothing
 			if room_col == 7 and room_row == 5:
 				pass
 				
-			#far-right column: can only open a door down
+			#far right column, can only open a door down
 			elif room_col == 7:
 				open_door(col + randi() % 12, row + 8, 15, 1)
 				
-			#bottom row: can only open a door right
+			#bottom row, can only open a door right
 			elif room_row == 5:
 				open_door(col + 26, row + randi() % 4, 1, 5)
 				
-			#coin flip 0: open a door right
+			#random goes to the right
 			elif randi() % 2 == 0:
 				open_door(col + 26, row + randi() % 4, 1, 5)
 				
-			#coin flip 1: open a door down
+			#random goes down 
 			else:
 				open_door(col + randi() % 12, row + 8, 15, 1)
 
-
-#Centers the whole map on the screen
+#centers the map on the screen
 func center_map():
-	#Get how big the game window is
+	#takes the size of the game window 
 	var screen_size = get_viewport_rect().size
 
-	#How wide the whole map is (arena + maze side by side)
+	#hwo wiude the whole map is arena and maze included 
 	var map_width = (arena_cols + maze_cols) * CELL_W * tile_scale
 	
-	#How tall the whole map is (uses whichever is taller)
+	#how tall the map is 
 	var map_height = max(arena_rows, maze_rows) * CELL_H * tile_scale
 
-	#Leftover space split in half on each side, so the map sits in the middle
+	#split the leftover pspace in half so the map is in the middle
 	map_x = (screen_size.x - map_width) / 2
 	map_y = (screen_size.y - map_height) / 2
 
-
+#walls you casnt walk through 
 func walls():
+	#go through the arena
 	for row in range(arena_rows):
+		#walls, and the door if its closed 
 		for col in range(arena_cols):
 			if arena[row][col] == 1 or arena[row][col] == 2 and not door_open:
-				make_wall(
-					4.5 + col * CELL_W,
-					row
-				)
-
+				make_wall(4.5 + col * CELL_W, row)
+				
+	#go throught the maze 
 	for row in range(maze_rows):
+		#only the walls 
 		for col in range(maze_cols):
 			if maze[row][col] == 1:
-				make_wall(
-					4.5 + arena_cols * CELL_W + col * CELL_W,
-					row
-				)
+				#move it past the arena so the wall lands in the maze
+				make_wall(4.5 + arena_cols * CELL_W + col * CELL_W, row)
 
-
+#waits a set time to open door just change the time 
 func door_timer():
-	await get_tree().create_timer(600, false).timeout
+	await get_tree().create_timer(200, false).timeout
 
 	door_open = true
-
+	
+	#delete all walls 
 	for child in get_children():
 		if child is StaticBody2D:
 			child.queue_free()
-
+	
+	#put the walls back without the door 
 	walls()
-
-	print("Door opens")
-
+	
+	#delete all old map pictures 
 	$MapLabel.free()
+	#draw the map again with the door open and the bannere clue 
 	show_map()
 
-
-#Draws the map on screen
+#dras the actual map with the images 
 func show_map():
 	var map_label = Node2D.new()
 	map_label.name = "MapLabel"
 	add_child(map_label)
 
-	#Draw the arena
+	#draw the arena 
 	for row in range(arena_rows):
 		for col in range(arena_cols):
 			
-			#Walls
+			#walls
 			if arena[row][col] == 1:
 				make_image(map_label, col, row, wall_image)
 			
@@ -253,53 +261,55 @@ func show_map():
 			elif arena[row][col] == 2 and not door_open:
 				make_image(map_label, col, row, wall_image)
 			
-			#Floor
+			#floor
 			else:
 				make_image(map_label, col, row, floor_image)
 
-	#when the door opens, put a small clue color next to the door
+	#when door opens, mark a banner above the door 
 	if door_open:
 		make_image(map_label, arena_cols - 1, 24, banner_images[clue_number - 1])
 
-	#Draw the maze 
+	#draw the mze 
 	for row in range(maze_rows):
 		for col in range(maze_cols):
 			
-			#Walls 
+			#walls 
 			if maze[row][col] == 1:
 				make_image(map_label, arena_cols + col, row, wall_image)
 				
-			#Floor
+			#floor
 			else:
 				make_image(map_label, arena_cols + col, row, floor_image)
 			
-			
+	#draw the chest 
 	for spot in chest_spots:
 		make_big_image(map_label, arena_cols + spot[0], spot[1], chest_image, 6, 2)
 		
-		
+	#draw the traps 
 	for spot in trap_spots:
 		make_big_image(map_label, arena_cols + spot[0], spot[1], trap_image, 6, 2)
 
-	#put a small color next to each exit
+	#put a banner to each exit 
 	for i in range(exit_list.size()):
+		#get the currect exit 
 		var e = exit_list[i]
+		#get the banner color for this exits number 
 		var banner = banner_images[exit_numbers[i] - 1]
 
-		#tall exit (on the right wall): banner on the wall above it
+		#right wall exit, banner on the wall above it
 		if e[2] == 1:
 			make_image(map_label, arena_cols + e[0], e[1] - 1, banner)
 
-		#wide exit (on the bottom wall): banner on the wall to its left
+		#bottom wall exit, banner on the wall to its left
 		else:
 			make_image(map_label, arena_cols + e[0] - 1, e[1], banner)
 
-
+#draws one picture on one tile
 func make_image(holder, col, row, image):
 	var sprite = Sprite2D.new()
 	sprite.texture = image
 	
-	#keep the pixel art sharp (not blurry)
+	#keep the pixel art sharp 
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	#place it from its top-left corner, same as the other tiles
@@ -314,26 +324,26 @@ func make_image(holder, col, row, image):
 	#put it in the box with the rest of the map pictures
 	holder.add_child(sprite)
 
-
-#Draws one picture stretched over a block of tiles
+#draws one picture stretched over a block of tiles
 func make_big_image(holder, col, row, image, tiles_wide, tiles_tall):
 	var sprite = Sprite2D.new()
 	sprite.texture = image
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.centered = false
+	
+	#stretch it over more tiles(6 wide and 2 tall for chest and traps)
 	sprite.scale = Vector2(tile_width * tiles_wide / 16, tile_height * tiles_tall / 16)
 	sprite.position = Vector2(map_x + col * tile_width, map_y + row * tile_height)
 	holder.add_child(sprite)
 	
-	
-#Puts chests or traps in random spots inside the rooms
+#puts chests or traps in random spots inside the rooms
 func place_random(value, amount):
 	for i in range(amount):
 		#pick a random room
 		var room_col = randi() % 8
 		var room_row = randi() % 6
 
-		#pick a random spot inside that room (leave room for 6 x 2)
+		#pick a random spot inside that room 
 		var col = 1 + room_col * 27 + randi() % 21
 		var row = 1 + room_row * 9 + randi() % 7
 
@@ -345,93 +355,120 @@ func place_random(value, amount):
 		#remember where to draw the picture
 		if value == 5:
 			chest_spots.append([col, row])
+			
 		if value == 6:
 			trap_spots.append([col, row])
 
-
-# Share the restart/exit menu across death, traps, and maze outcomes.
+#share the restart/exit menu across death, traps, and maze outcomes.
 func show_message(text: String) -> void:
+	#put a layer that stays on top of the screen
 	var layer := CanvasLayer.new()
 	layer.layer = 100
+	
+	#keep layer even when game is paused 
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
-
+	
+	#make the menu 
 	var menu = MENU_SCRIPT.new()
 	menu.start_menu = false
 	menu.heading = text
 	layer.add_child(menu)
+	
+	#freeze the game
 	get_tree().paused = true
 
-
+#when player dies
 func _on_player_died() -> void:
+	#if game already ended do noithing
 	if game_over:
 		return
+		
+	#end the game
 	game_over = true
 	show_message("You Died")
 
-
+#when the player walks into the real exit
 func real_exit(body):
+	#only the player and only if the game is not over 
 	if body.is_in_group("player") and game_over == false:
 		game_over = true
 		show_message("Congratulations You Have Survived")
 
-
+#when the player walks into ta fake exit
 func fake_exit(body):
+	#only the player and only if the game is not over 
 	if body.is_in_group("player") and game_over == false:
 		game_over = true
 		show_message("You have been Cowed!!")
 
-
+#runs every frame and checks traps 
 func _physics_process(_delta: float) -> void:
 	if game_over:
 		return
+		
+	#go through every trap
 	for plate in trap_plates:
+		#check if anything is standing over it 
 		for body in plate.get_overlapping_bodies():
 			trap_hit(body)
 
-
+#when something is on a trap 
 func trap_hit(body):
+	#if its not the player or the game is over do nothing
 	if not body.is_in_group("player") or game_over == true:
 		return
+		
+	#if the player is dashiong they are also safe 
 	if body.get("is_dashing") == true:
 		return
+		
+	#end the game 
 	game_over = true
 	show_message("You have stepped in cow min")
 
-
+#makes the invisinble plates for the exit and traps
 func make_exit(): 
 	for row in range(maze_rows):
 		for col in range(maze_cols):
 			
+			#onlyo real exits, fake exits and traps
 			if maze[row][col] == 3 or maze[row][col] == 4 or maze[row][col] == 6:
 				
+				#make thbe plate and its shape 
 				var plate = Area2D.new()
 				var shape = CollisionShape2D.new()
 				var box = RectangleShape2D.new()
 				
+				#make it one tile big 
 				box.size = Vector2(tile_width, tile_height)
 				shape.shape = box
 				plate.add_child(shape)
 				
+				#find where the tile is on the screen
 				var x = map_x + (arena_cols + col) * tile_width
-				
 				var y = map_y + row * tile_height
 				
+				#move it to the middle fo the tile
 				x = x + tile_width / 2
 				y = y + tile_height / 2 
 				
 				plate.position = Vector2(x, y)
 				
+				#real exit 
 				if maze[row][col] == 3: 
 					plate.body_entered.connect(real_exit)
+				
+				#fake exit
 				if maze[row][col] == 4:
 					plate.body_entered.connect(fake_exit)
+				
+				#trap
 				if maze[row][col] == 6:
 					trap_plates.append(plate)
 				
 				add_child(plate)
-
-
+				
 # ============================================================
 # CHARACTER
 # ============================================================
